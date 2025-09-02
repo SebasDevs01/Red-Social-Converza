@@ -1,38 +1,54 @@
-<?php
+<?php 
 session_start();
-include 'lib/config.php';
+include 'lib/config.php'; // Aquí $conexion es PDO
 
-$post = mysql_real_escape_string($_POST['id']);
-$usuario = $_SESSION['id'];
-
-
-$comprobar = mysql_query("SELECT * FROM likes WHERE post = '".$post."' AND usuario = ".$usuario."");
-$count = mysql_num_rows($comprobar);
-
-if ($count == 0) {
-
-	$insert = mysql_query("INSERT INTO likes (usuario,post,fecha) values ('$usuario','$post',now())");
-	$update = mysql_query("UPDATE publicaciones SET likes = likes+1 WHERE id_pub = '".$post."'");
-
+// Validar que haya sesión y POST
+if (!isset($_POST['id']) || !isset($_SESSION['id'])) {
+    echo json_encode(['error' => 'Invalid request']);
+    exit;
 }
 
-else 
+$post = (int) $_POST['id'];       // Convertir a número para seguridad
+$usuario = (int) $_SESSION['id'];
 
-{
+// Verificar si ya dio "me gusta"
+$stmt = $conexion->prepare("SELECT 1 FROM likes WHERE post = :post AND usuario = :usuario");
+$stmt->execute([':post' => $post, ':usuario' => $usuario]);
 
-	$delete = mysql_query("DELETE FROM likes WHERE post = ".$post." AND usuario = ".$usuario."");
-	$update = mysql_query("UPDATE publicaciones SET likes = likes-1 WHERE id_pub = '".$post."'");
+if ($stmt->rowCount() == 0) {
+    // Insertar like
+    $conexion->prepare("INSERT INTO likes (usuario, post, fecha) VALUES (:usuario, :post, NOW())")
+             ->execute([':usuario' => $usuario, ':post' => $post]);
 
+    $conexion->prepare("UPDATE publicaciones SET likes = likes + 1 WHERE id_pub = :post")
+             ->execute([':post' => $post]);
+
+    $accion = "like";
+} else {
+    // Quitar like
+    $conexion->prepare("DELETE FROM likes WHERE post = :post AND usuario = :usuario")
+             ->execute([':post' => $post, ':usuario' => $usuario]);
+
+    $conexion->prepare("UPDATE publicaciones SET likes = likes - 1 WHERE id_pub = :post")
+             ->execute([':post' => $post]);
+
+    $accion = "unlike";
 }
 
-$contar = mysql_query("SELECT likes FROM publicaciones WHERE id_pub = ".$post."");
-$cont = mysql_fetch_array($contar);
-$likes = $cont['likes'];
+// Consultar likes actualizados
+$stmt = $conexion->prepare("SELECT likes FROM publicaciones WHERE id_pub = :post");
+$stmt->execute([':post' => $post]);
+$likes = $stmt->fetchColumn();
 
-if ($count >= 1) { $megusta = "<i class='fa fa-thumbs-o-up'></i> Me gusta"; $likes = " (".$likes++.")"; } else { $megusta = "<i class='fa fa-thumbs-o-up'></i> No me gusta"; $likes = " (".$likes--.")"; }
+// Texto e icono dinámico
+$megusta = $accion === "like" 
+    ? "<i class='fa fa-thumbs-o-up'></i> No me gusta" 
+    : "<i class='fa fa-thumbs-o-up'></i> Me gusta";
 
-$datos = array('likes' =>$likes,'text' =>$megusta);
+$datos = [
+    'likes' => " ($likes)",
+    'text'  => $megusta
+];
 
 echo json_encode($datos);
-
 ?>

@@ -44,9 +44,9 @@ if(!isset($_SESSION['usuario']))
 <body class="hold-transition skin-blue sidebar-mini">
 <div class="wrapper">
 
-<?php echo Headerb (); ?>
+<?php echo Headerb(); ?>
 
-<?php echo Side (); ?>
+<?php echo Side(); ?>
 
 
   <!-- Content Wrapper. Contains page content -->

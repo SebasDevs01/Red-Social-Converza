@@ -1,133 +1,102 @@
 <?php
 session_start();
-include 'lib/config.php';
+include 'lib/config.php'; // Debe crear $conexion (mysqli)
 
-if(isset($_SESSION['usuario']))
-{
-  header("Location: index.php");
+// Redirección si ya está logueado
+if (isset($_SESSION['id']) && isset($_SESSION['usuario'])) {
+    header("Location: index.php");
+    exit();
 }
 ?>
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <title>Bienvenido a REDSOCIAL</title>
-  <!-- Tell the browser to be responsive to screen width -->
-  <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
-  <!-- Bootstrap 3.3.6 -->
   <link rel="stylesheet" href="bootstrap/css/bootstrap.min.css">
-  <!-- Font Awesome -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.5.0/css/font-awesome.min.css">
-  <!-- Ionicons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/ionicons/2.0.1/css/ionicons.min.css">
-  <!-- Theme style -->
-  <link rel="stylesheet" href="dist/css/AdminLTE.min.css">
-  <!-- iCheck -->
-  <link rel="stylesheet" href="plugins/iCheck/square/blue.css">
+    <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 
-  <!-- HTML5 Shim and Respond.js IE8 support of HTML5 elements and media queries -->
-  <!-- WARNING: Respond.js doesn't work if you view the page via file:// -->
-  <!--[if lt IE 9]>
-  <script src="https://oss.maxcdn.com/html5shiv/3.7.3/html5shiv.min.js"></script>
-  <script src="https://oss.maxcdn.com/respond/1.4.2/respond.min.js"></script>
-  <![endif]-->
+  <!-- Font Awesome e Ionicons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/ionicons/2.0.1/css/ionicons.min.css">
+
+  <!-- AdminLTE -->
+  <link rel="stylesheet" href="dist/css/AdminLTE.min.css">
+  <link rel="stylesheet" href="dist/css/skins/skin-blue.min.css">
+
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="js/jquery.jscroll.js"></script>
+  <script src="js/custom-file-input.js"></script>
 </head>
 <body class="hold-transition login-page">
+
 <div class="login-box">
   <div class="login-logo">
-    <a href=""><b>RED</b>SOCIAL</a>
+    <a href="#"><b>RED</b>SOCIAL</a>
   </div>
-  <!-- /.login-logo -->
+
   <div class="login-box-body">
     <p class="login-box-msg">Bienvenido a REDSOCIAL</p>
 
+    <!-- Formulario de login -->
     <form action="" method="post">
       <div class="form-group has-feedback">
-        <input type="text" class="form-control" placeholder="Usuario" name="usuario" pattern="[A-Za-z_-0-9]{1,20}">
-        <span class="glyphicon glyphicon-user form-control-feedback"></span>
+        <input type="text" class="form-control" placeholder="Usuario" name="usuario" required>
       </div>
       <div class="form-group has-feedback">
-        <input type="password" class="form-control" placeholder="Contraseña" name="contrasena" pattern="[A-Za-z_-0-9]{1,20}">
-        <span class="glyphicon glyphicon-lock form-control-feedback"></span>
+        <input type="password" class="form-control" placeholder="Contraseña" name="contrasena" required>
       </div>
       <div class="row">
-        <!-- /.col -->
         <div class="col-xs-12">
           <button type="submit" name="login" class="btn btn-primary btn-block btn-flat">Iniciar Sesión</button>
         </div>
-        <!-- /.col -->
       </div>
     </form>
 
-    <?php
-    if(isset($_POST['login']))
+<?php
+if (isset($_POST['login'])) {
+    $usuario = trim($_POST['usuario']);
+    $contrasena = trim($_POST['contrasena']);
 
-    {
+    // Consultar solo por usuario
+    $stmt = $conexion->prepare("SELECT id_use, usuario, contrasena,avatar FROM usuarios WHERE usuario = ?");
+    $stmt->execute([$usuario]); // ✅ Ejecuta con el parámetro
+    $resultado = $stmt->fetch(PDO::FETCH_ASSOC); // ✅ Obtiene un solo resultado
 
-      $usuario = mysql_real_escape_string($_POST['usuario']);
-      $usuario = strip_tags($_POST['usuario']);
-      $usuario = trim($_POST['usuario']);
-
-      $contrasena = mysql_real_escape_string(md5($_POST['contrasena']));
-      $contrasena = strip_tags(md5($_POST['contrasena']));
-      $contrasena = trim(md5($_POST['contrasena']));
-
-      $query = mysql_query("SELECT * FROM usuarios WHERE usuario = '$usuario' AND contrasena = '$contrasena'");
-      $contar = mysql_num_rows($query);
-
-      if($contar == 1) 
-
-      {
-
-        while($row=mysql_fetch_array($query)) 
-
-        {
-
-          if($usuario = $row['usuario'] && $contrasena = $row['contrasena'])
-
-          {
-
-            $_SESSION['usuario'] = $usuario;
-            $_SESSION['id'] = $row['id_use'];
-
+    if ($resultado) {
+        // Verificar contraseña
+        if (password_verify($contrasena, $resultado['contrasena'])) {
+            $_SESSION['id'] = $resultado['id_use'];
+            $_SESSION['usuario'] = $resultado['usuario'];
+            $_SESSION['avatar'] = !empty($resultado['avatar']) ? $resultado['avatar'] : 'defect.jpg';
             header('Location: index.php');
-
-          }
-
+            exit();
+        } else {
+            echo "<p style='color:red;'>Los datos ingresados no son correctos</p>";
         }
-        
-      } else { echo 'Los datos ingresados no son correctos'; }
-
-
+    } else {
+        echo "<p style='color:red;'>Los datos ingresados no son correctos</p>";
     }
-
-    ?>
-
-    <br>
-
-    <a href="#">Olvidé mi contraseña</a><br>
-    <a href="registro.php" class="text-center">Registrarme en REDSOCIAL</a>
+}
+?>
 
   </div>
-  <!-- /.login-box-body -->
-</div>
-<!-- /.login-box -->
 
-<!-- jQuery 2.2.3 -->
-<script src="plugins/jQuery/jquery-2.2.3.min.js"></script>
-<!-- Bootstrap 3.3.6 -->
-<script src="bootstrap/js/bootstrap.min.js"></script>
-<!-- iCheck -->
-<script src="plugins/iCheck/icheck.min.js"></script>
+  <!-- Enlaces fuera del formulario -->
+  <div style="text-align:center; margin-top:10px;">
+    <a href="#">Olvidé mi contraseña</a><br>
+    <a href="#" id="registro">Registrarme en REDSOCIAL</a>
+  </div>
+</div>
+
 <script>
-  $(function () {
-    $('input').iCheck({
-      checkboxClass: 'icheckbox_square-blue',
-      radioClass: 'iradio_square-blue',
-      increaseArea: '20%' // optional
-    });
-  });
+// Redirección segura a registro.php
+document.getElementById("registro").addEventListener("click", function(e){
+    e.preventDefault();
+    window.location.href = 'registro.php';
+});
 </script>
+
 </body>
 </html>
